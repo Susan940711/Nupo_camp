@@ -18,11 +18,11 @@ from openpyxl.styles import PatternFill
 
 TARGET_YEAR = 2026
 
-ORGANIZATION = "Nupo Camp"
+ORGANIZATION = "PRF"
 PROJECT_NAME = ""
 DISTRICT_EHO = ""
 TOWNSHIP_EHO = ""
-TWP_MIMU = ""
+TWP_MIMU = "Umphang"
 CLINIC_NAME = "Nupo Camp"
 
 SHEET_NAME_PATTERN = re.compile(r"^\s*(\d{1,2})\.(\d{1,2})\.(\d{2})\s*$")
@@ -646,7 +646,7 @@ def create_summary_sheet(frame: pd.DataFrame) -> pd.DataFrame:
             "Project Name": "REACH-KK",
             "District (EHO)": "",
             "Township_EHO": "",
-            "Twp_MIMU": "Phop Phra",
+            "Twp_MIMU": "Umphang",
             "Clinic Name": "Umpium Camp",
         }
 
@@ -729,7 +729,7 @@ def create_yearly_cummu_summary_sheet(frame: pd.DataFrame) -> pd.DataFrame:
             "Project Name": "REACH-KK",
             "District (EHO)": "",
             "Township_EHO": "",
-            "Twp_MIMU": "Phop Phra",
+            "Twp_MIMU": "Umphang",
             "Clinic Name": "Umphang Camp",
             "ALOD_U1": unique_count_by_age(0, 11),
             "ALOD_U5": unique_count_by_age(11, 59),
