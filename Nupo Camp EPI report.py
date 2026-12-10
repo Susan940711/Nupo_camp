@@ -107,7 +107,7 @@ YEARLY_CUMMU_SUMMARY_COLUMNS = [
 ]
 
 INDICATOR_COLUMNS = [
-    "Period",
+    "Year",
     "Organization",
     "Project Name",
     "indicator",
@@ -138,7 +138,7 @@ INDICATOR_COLUMNS = [
 ]
 
 ALOD_CUMMU_INDICATOR_COLUMNS = [
-    "Period",
+    "Year",
     "Organization",
     "Project Name",
     "indicator",
@@ -820,7 +820,7 @@ def create_indicator_sheet(frame: pd.DataFrame) -> pd.DataFrame:
     for year_value in years:
         for indicator in INDICATOR_NAMES:
             row: dict[str, object] = {
-                "Period": year_value,
+                "Year": year_value,
                 "Organization": "PRF",
                 "Project Name": "REACH-KK",
                 "indicator": indicator,
@@ -923,7 +923,7 @@ def create_alod_cummu_indicator_sheet(frame: pd.DataFrame) -> pd.DataFrame:
         s2 = segment_counts(year_mask & work["Month"].between(7, 12, inclusive="both"))
 
         row: dict[str, object] = {
-            "Period": year_value,
+            "Year": year_value,
             "Organization": "PRF",
             "Project Name": "REACH-KK",
             "indicator": "At least one dose under 5-yr-old",
