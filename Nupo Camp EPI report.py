@@ -487,12 +487,18 @@ def standardize_vaccine(value: object) -> str:
         return "Penta" + dose("DTP-HB+HIB")
     if upper.startswith("DTP"):
         return "Penta" + dose("DTP")
+    if upper.startswith("OPVS"):
+        return "OPVs" + dose("OPVS")
     if upper.startswith("OPV"):
         return "OPV" + dose("OPV")
     if upper.startswith("IPV"):
         return "IPV" + dose("IPV")
+    if upper.startswith("MMRV"):
+        return "MMRV" + dose("MMRV")
     if upper.startswith("MMR"):
         return "MMR" + dose("MMR")
+    if upper.startswith("LAJES"):
+        return "JEs" + dose("LAJES")
     if upper.startswith("LAJE"):
         return "JE" + dose("LAJE")
     if upper.startswith("DT"):
@@ -500,6 +506,15 @@ def standardize_vaccine(value: object) -> str:
     if upper.startswith("HBV"):
         return "HepB" + dose("HBV")
     return text
+
+
+def sex_from_value(value: object) -> str:
+    text = str(value).strip().lower()
+    if text in {"male", "m", "ชาย"}:
+        return "M"
+    if text in {"female", "f", "หญิง"}:
+        return "F"
+    return "NA"
 
 
 def sex_from_title(value: object) -> str:
@@ -511,11 +526,59 @@ def sex_from_title(value: object) -> str:
     return "NA"
 
 
+def load_flat_sheet(workbook: pd.ExcelFile, sheet: str) -> pd.DataFrame | None:
+    """Load a one-row-per-dose sheet (hn, prefix, firstname, sex, DoB, service_date, vaccine, ...).
+
+    Returns None when the sheet does not have this layout so the session-sheet
+    loader can handle it. Dates are Buddhist-era (e.g. 2569-07-23 = 23 Jul 2026).
+    """
+    frame = pd.read_excel(workbook, sheet_name=sheet, header=0)
+    frame.columns = [str(col).strip() for col in frame.columns]
+    lowered = {col.lower(): col for col in frame.columns}
+    if "service_date" not in lowered or "vaccine" not in lowered:
+        return None
+
+    hn_col = next((orig for low, orig in lowered.items() if low == "hn" or low.startswith("hn ")), None)
+    if hn_col is None:
+        print(f"WARNING: Sheet '{sheet.strip()}' skipped, missing column(s): hn")
+        return pd.DataFrame()
+
+    renames = {hn_col: "hn", lowered["service_date"]: "service_date", lowered["vaccine"]: "vaccine"}
+    for source, target in (
+        ("prefix", "title"),
+        ("firstname", "child_name"),
+        ("sex", "sex"),
+        ("dob", "birth_date"),
+        ("mother_name", "mother_name"),
+    ):
+        if source in lowered:
+            renames[lowered[source]] = target
+    frame = frame.rename(columns=renames)[list(dict.fromkeys(renames.values()))]
+    frame = frame.dropna(subset=["hn", "vaccine"])
+
+    service_date = frame["service_date"].map(parse_buddhist_date)
+    in_year = service_date.dt.year == TARGET_YEAR
+    if (~in_year).any():
+        print(f"INFO: Skipped {int((~in_year).sum())} row(s) in '{sheet.strip()}' outside {TARGET_YEAR}")
+    frame = frame.loc[in_year].drop(columns="service_date")
+    frame["session_sheet"] = sheet.strip()
+    frame["visit_date"] = service_date[in_year]
+    frame["vaccine_date"] = service_date[in_year]
+    print(f"INFO: Loaded sheet '{sheet.strip()}' with {len(frame)} row(s)")
+    return frame
+
+
 def load_session_sheets(input_path: Path) -> pd.DataFrame:
     frames: list[pd.DataFrame] = []
 
     with pd.ExcelFile(input_path) as workbook:
         for sheet in workbook.sheet_names:
+            flat = load_flat_sheet(workbook, sheet)
+            if flat is not None:
+                if len(flat):
+                    frames.append(flat)
+                continue
+
             session_date = session_date_from_sheet_name(sheet)
             if session_date is None or session_date.year != TARGET_YEAR:
                 print(f"INFO: Skipped sheet '{sheet.strip()}' (not a {TARGET_YEAR} session sheet)")
@@ -553,7 +616,10 @@ def prepare_frame(raw: pd.DataFrame) -> pd.DataFrame:
         frame["birth_date"] = pd.NaT
         print("WARNING: birth_date column (ว/ด/ป เกิด) not found")
 
-    frame["sex"] = frame["title"].map(sex_from_title) if "title" in frame.columns else "NA"
+    if "sex" in frame.columns:
+        frame["sex"] = frame["sex"].map(sex_from_value)
+    else:
+        frame["sex"] = frame["title"].map(sex_from_title) if "title" in frame.columns else "NA"
     frame["vaccine"] = frame["vaccine"].map(standardize_vaccine)
 
     frame = frame.sort_values(["hn", "visit_date"], kind="stable")
